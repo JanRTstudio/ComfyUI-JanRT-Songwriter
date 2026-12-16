@@ -93,5 +93,17 @@ try:
 except RuntimeError as e:
     check("write_with_llm to no" in str(e), "switch on without model -> error names the way out")
 
+# 5. prompt: built-in, custom, custom without the answer format
+check(nodes.build_prompt("built-in", "my own") == nodes.BUILTIN, "built-in ignores the box")
+check(nodes.build_prompt("custom", "  ") == nodes.BUILTIN, "custom with an empty box -> built-in")
+own = "Write a children's lullaby.\nAnswer as CAPTION: ... then LYRICS: ..."
+check(nodes.build_prompt("custom", own) == own, "custom with the format kept as written")
+got = nodes.build_prompt("custom", "Write a children's lullaby.")
+check(got.startswith("Write a children's lullaby.") and got.endswith(nodes.FORMAT) and "CAPTION:" in got, "custom without the format -> format added")
+check("[Verse 1]" in nodes.FORMAT and nodes.FORMAT.rstrip().endswith("<lyrics>"), "added format names the caption and the tags")
+opt = nodes.JanRTSongwriter.INPUT_TYPES()["optional"]
+check(list(opt)[-2:] == ["prompt", "system_prompt"], "new widgets last (old workflows keep their values)")
+check(opt["system_prompt"][1]["builtin"] == nodes.BUILTIN, "built-in text sent to the frontend")
+
 print("\n%d failed" % fails)
 sys.exit(1 if fails else 0)

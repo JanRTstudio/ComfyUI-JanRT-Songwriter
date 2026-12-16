@@ -1,6 +1,12 @@
 # Changelog
 
-## v0.1.0 (unreleased)
+## v0.2.0
+
+- **Your own instructions, beside ours.** New `prompt` switch: **built-in** (ours, `prompts/ace_song.txt`) or **custom**. On custom, the node's new `system_prompt` box is used; switching to custom with the box empty puts a copy of ours there to edit.
+- **The answer format is kept.** If your instructions don't ask for `CAPTION: ... LYRICS: ...`, the node adds a short block: that format, a caption that describes the sound, and section tags in the lyrics. Without it, a lullaby prompt got a song title as its caption and no tags.
+- **Old workflows load unchanged.** The two new widgets come last, so v0.1.0 workflows keep their values and open on **built-in**. `system_prompt` used to be a wire-only input; a wire into it still works, but now only with `prompt` on **custom**.
+
+## v0.1.0
 
 First release, from the JanRT Studio video on ACE Music in ComfyUI:
 

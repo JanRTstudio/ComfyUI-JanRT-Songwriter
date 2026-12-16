@@ -12,6 +12,26 @@ folder_paths.add_model_folder_path("llm", os.path.join(folder_paths.models_dir, 
 PROMPT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts", "ace_song.txt")
 SPLIT = re.compile(r"-(\d{5})-of-\d{5}\.gguf$", re.IGNORECASE)
 NONE = "<put .gguf models in ComfyUI/models/llm>"
+with open(PROMPT_FILE, "r", encoding="utf-8") as _f:
+    BUILTIN = _f.read().strip()
+# Added to a custom prompt that does not ask for CAPTION / LYRICS: the format the parser needs, and what ACE Music needs in
+# each part (2026-12-15: a lullaby prompt with the format line alone got a song title as its caption and no section tags).
+FORMAT = """ACE Music sings your answer. The caption describes the sound, not the story: genre, vocal (male or female, its texture), 3-5 instruments, mood. The lyrics have section tags with names only, like [Verse 1] and [Chorus], each on its own line.
+
+Answer in exactly this format and nothing else:
+CAPTION: <caption>
+LYRICS:
+<lyrics>"""
+
+
+def build_prompt(mode, text):
+    """The system prompt for a run: ours, or the user's own with our answer format added if it does not name it."""
+    text = (text or "").strip()
+    if mode != "custom" or not text:
+        return BUILTIN
+    if not (re.search(r"caption\s*:", text, re.IGNORECASE) and re.search(r"lyrics\s*:", text, re.IGNORECASE)):
+        text += "\n\n" + FORMAT
+    return text
 
 
 def list_models():
@@ -86,8 +106,13 @@ class JanRTSongwriter:
                                                      "2048 made Qwen4-35B-A3B 15% faster on a 16 GB card. Needs a recent llama.cpp."}),
                 "load_timeout": ("INT", {"default": 600, "min": 30, "max": 3600, "advanced": True,
                                          "tooltip": "Seconds to wait for the model to load. A 30 GB model from a hard disk can take minutes."}),
-                "system_prompt": ("STRING", {"forceInput": True, "tooltip": "Optional: your own instructions instead of the built-in ones. "
-                                             "They must still ask for the 'CAPTION: ... LYRICS: ...' format."}),
+                "prompt": (["built-in", "custom"], {"default": "built-in",
+                                                    "tooltip": "built-in: our songwriting instructions (prompts/ace_song.txt). custom: your own, "
+                                                               "from the system_prompt box below; switching to custom puts a copy of ours there to edit."}),
+                "system_prompt": ("STRING", {"multiline": True, "default": "", "builtin": BUILTIN,
+                                             "placeholder": "Used when prompt is custom. Switch prompt to custom to start from a copy of the built-in instructions.",
+                                             "tooltip": "Your own instructions for the LLM, used when prompt is custom. If they don't ask for "
+                                                        "'CAPTION: ... LYRICS: ...', the node adds that format line, so the answer can still be read."}),
             },
         }
 
@@ -103,7 +128,7 @@ class JanRTSongwriter:
                    "after it writes, so the music model gets the VRAM back.")
 
     def write(self, write_with_llm, idea, caption, lyrics, model, seconds, thinking, seed, unload_after=True, max_tokens=8192,
-              context=16384, moe_cache_mib=0, load_timeout=600, system_prompt=None):
+              context=16384, moe_cache_mib=0, load_timeout=600, prompt="built-in", system_prompt=""):
         if not write_with_llm:
             if not caption.strip():
                 raise RuntimeError("The caption is empty. Type one, or switch write_with_llm to yes to have the LLM write it.")
@@ -113,9 +138,7 @@ class JanRTSongwriter:
                                "or switch write_with_llm to no and type your own caption and lyrics.")
         if not idea.strip():
             raise RuntimeError("Write a song idea first.")
-        if not (system_prompt or "").strip():
-            with open(PROMPT_FILE, "r", encoding="utf-8") as f:
-                system_prompt = f.read()
+        system_prompt = build_prompt(prompt, system_prompt)
         # Sampling from the Qwen model card: thinking 1.0 / 0.95 / 20; no thinking 0.7 / 0.8 / 20 + presence 1.5.
         sampling = (dict(temperature=1.0, top_p=0.95, top_k=20, min_p=0.0) if thinking else
                     dict(temperature=0.7, top_p=0.8, top_k=20, min_p=0.0, presence_penalty=1.5))

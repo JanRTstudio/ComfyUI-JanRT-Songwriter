@@ -7,7 +7,7 @@ Write your song idea in plain words; a local LLM writes the **caption** and **ly
 - **Runs on your PC.** The LLM runs in [llama.cpp](https://github.com/ggml-org/llama.cpp) on your own card. Nothing is sent anywhere.
 - **Gives the VRAM back.** The LLM loads for this node only and is unloaded as soon as it has written (`unload_after`). On a 16 GB card, Qwen4-35B-A3B writes a song in about 40-60s, then ACE Music has the whole card.
 
-> **Why a separate pack?** ComfyUI's own text generation does not run GGUF models or Qwen4 yet. This pack is small enough to read in one sitting (about 330 lines).
+> **Why a separate pack?** ComfyUI's own text generation does not run GGUF models or Qwen4 yet. This pack is small enough to read in one sitting (about 380 lines).
 > - It starts **only `llama-server`**, and only from the path in your own `config.json`, never from a workflow. A shared workflow can't make it run anything else.
 > - The server listens on `127.0.0.1` only and stops after every run.
 > - It has **no downloads, no update checks, no telemetry**, and needs no extra Python packages.
@@ -19,10 +19,12 @@ Made on ComfyUI v0.49 (ACE Music Flash needs v0.49 or newer). Update ComfyUI fir
 
 ```
 cd ComfyUI/custom_nodes
-git clone --branch v0.1.0 https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter
+git clone --branch v0.2.0 https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter
 ```
 
-No git? On this page, **Releases > v0.1.0 > Source code (zip)**, and unzip it into `ComfyUI/custom_nodes`.
+No git? On this page, **Releases > v0.2.0 > Source code (zip)**, and unzip it into `ComfyUI/custom_nodes`.
+
+**Updating** from v0.1.0: `git fetch --tags` and `git checkout v0.2.0` in the pack's folder (or replace the folder with the new zip; keep your `config.json`), then restart ComfyUI. Changes per version: `CHANGELOG.md`.
 
 ### 1. llama.cpp
 
@@ -70,9 +72,10 @@ Restart ComfyUI: the node is under **JanRT/audio**.
 | `max_tokens` | Stops a model that thinks too long (our songs used 2000-4000 tokens). |
 | `moe_cache_mib` | 0 = off. For mixture-of-experts models bigger than your VRAM: keeps the most used experts on the GPU. 2048 made Qwen4 15% faster on 16 GB. |
 | `context`, `load_timeout` | Rarely needed. A 30 GB model from a hard disk can take minutes to load. |
-| `system_prompt` (optional input) | Your own instructions instead of ours (`prompts/ace_song.txt`). They must still ask for `CAPTION: ... LYRICS: ...`. |
+| `prompt` | **built-in** (default): our instructions, `prompts/ace_song.txt`. **custom**: yours, from `system_prompt`. |
+| `system_prompt` | Your own instructions, used when `prompt` is **custom**. Switch to custom with the box empty and a copy of ours appears here to edit. If yours don't ask for `CAPTION: ... LYRICS: ...`, the node adds that format, plus what ACE Music needs in each part (a caption that describes the sound, section tags in the lyrics). |
 
-Our instructions ask for a concrete little story, a plain sing-along chorus, a second verse that moves on, and section tags with names only, because ACE Music doesn't follow directions written in tags.
+Our built-in instructions ask for a concrete little story, a plain sing-along chorus, a second verse that moves on, and section tags with names only, because ACE Music doesn't follow directions written in tags.
 
 If the model answers in another format, the node stops with an error instead of sending the wrong text to ACE Music. Try another seed.
 
