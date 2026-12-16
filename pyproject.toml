@@ -1,0 +1,9 @@
+[project]
+name = "comfyui-janrt-songwriter"
+description = "Songwriter for ACE Music in ComfyUI: a song idea in, a caption and lyrics out, written by a local LLM through llama.cpp. Small, offline, pinned."
+version = "0.1.0"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter"
