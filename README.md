@@ -19,12 +19,12 @@ Made on ComfyUI v0.49 (ACE Music Flash needs v0.49 or newer). Update ComfyUI fir
 
 ```
 cd ComfyUI/custom_nodes
-git clone --branch v0.2.0 https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter
+git clone --branch v0.2.1 https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter
 ```
 
-No git? On this page, **Releases > v0.2.0 > Source code (zip)**, and unzip it into `ComfyUI/custom_nodes`.
+No git? On this page, **Releases > v0.2.1 > Source code (zip)**, and unzip it into `ComfyUI/custom_nodes`.
 
-**Updating** from v0.1.0: `git fetch --tags` and `git checkout v0.2.0` in the pack's folder (or replace the folder with the new zip; keep your `config.json`), then restart ComfyUI. Changes per version: `CHANGELOG.md`.
+**Updating** from an older version: `git fetch --tags` and `git checkout v0.2.1` in the pack's folder (or replace the folder with the new zip; keep your `config.json`), then restart ComfyUI. Changes per version: `CHANGELOG.md`.
 
 ### 1. llama.cpp
 
@@ -70,7 +70,7 @@ Restart ComfyUI: the node is under **JanRT/audio**.
 | `seed` | A different take on the same idea (with the switch on **yes**). |
 | `unload_after` | **yes** (default): stop the LLM after it writes, so ACE Music gets the VRAM. **no:** keep it loaded for the next idea, only if your card holds both; on 16 GB, Qwen4 and ACE Music do not. |
 | `max_tokens` | Stops a model that thinks too long (our songs used 2000-4000 tokens). |
-| `moe_cache_mib` | 0 = off. For mixture-of-experts models bigger than your VRAM: keeps the most used experts on the GPU. 2048 made Qwen4 15% faster on 16 GB. |
+| `moe_cache_mib` | 0 = off. For mixture-of-experts models bigger than your VRAM: keeps the most used experts on the GPU. 2048 made Qwen4 15% faster on 16 GB. Ignored for dense models, so a workflow set for Qwen4 also runs with a dense one. |
 | `context`, `load_timeout` | Rarely needed. A 30 GB model from a hard disk can take minutes to load. |
 | `prompt` | **built-in** (default): our instructions, `prompts/ace_song.txt`. **custom**: yours, from `system_prompt`. |
 | `system_prompt` | Your own instructions, used when `prompt` is **custom**. Switch to custom with the box empty and a copy of ours appears here to edit. If yours don't ask for `CAPTION: ... LYRICS: ...`, the node adds that format, plus what ACE Music needs in each part (a caption that describes the sound, section tags in the lyrics). |

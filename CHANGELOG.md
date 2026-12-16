@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1
+
+- **`moe_cache_mib` no longer stops dense models.** llama.cpp refuses the MoE cache for a model without experts ("MoE cache requires a MoE model") and quit while loading. The example workflow sets 2048 for Qwen4-35B-A3B, so picking a dense model there (Qwen3.8-27B) failed. The node now reads the expert count from the model file's header and leaves the cache out for dense models; MoE models get it as before.
+
 ## v0.2.0
 
 - **Your own instructions, beside ours.** New `prompt` switch: **built-in** (ours, `prompts/ace_song.txt`) or **custom**. On custom, the node's new `system_prompt` box is used; switching to custom with the box empty puts a copy of ours there to edit.

@@ -103,7 +103,7 @@ class JanRTSongwriter:
                 "context": ("INT", {"default": 16384, "min": 4096, "max": 131072, "step": 1024, "advanced": True}),
                 "moe_cache_mib": ("INT", {"default": 0, "min": 0, "max": 16384, "step": 256, "advanced": True,
                                           "tooltip": "0 = off. For MoE models bigger than your VRAM: keeps the most used experts on the GPU. "
-                                                     "2048 made Qwen4-35B-A3B 15% faster on a 16 GB card. Needs a recent llama.cpp."}),
+                                                     "2048 made Qwen4-35B-A3B 15% faster on a 16 GB card. Ignored for dense models. Needs a recent llama.cpp."}),
                 "load_timeout": ("INT", {"default": 600, "min": 30, "max": 3600, "advanced": True,
                                          "tooltip": "Seconds to wait for the model to load. A 30 GB model from a hard disk can take minutes."}),
                 "prompt": (["built-in", "custom"], {"default": "built-in",

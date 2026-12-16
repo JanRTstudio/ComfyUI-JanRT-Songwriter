@@ -3,6 +3,7 @@ Run: python tests/test_offline.py"""
 import importlib.util
 import json
 import os
+import struct
 import sys
 import tempfile
 import types
@@ -104,6 +105,31 @@ check("[Verse 1]" in nodes.FORMAT and nodes.FORMAT.rstrip().endswith("<lyrics>")
 opt = nodes.JanRTSongwriter.INPUT_TYPES()["optional"]
 check(list(opt)[-2:] == ["prompt", "system_prompt"], "new widgets last (old workflows keep their values)")
 check(opt["system_prompt"][1]["builtin"] == nodes.BUILTIN, "built-in text sent to the frontend")
+
+# 6. MoE cache only for MoE models: the expert count comes from the GGUF header
+def gguf(path, kvs):
+    """A GGUF v3 header with no tensors: kvs = [(key, type, value)]; type 8 string, 4 uint32, 9 array of strings."""
+    def text(v):
+        b = v.encode("utf-8"); return struct.pack("<Q", len(b)) + b
+    out = b"GGUF" + struct.pack("<IQQ", 3, 0, len(kvs))
+    for key, t, v in kvs:
+        out += text(key) + struct.pack("<I", t)
+        out += text(v) if t == 8 else struct.pack("<I", v) if t == 4 else struct.pack("<IQ", 8, len(v)) + b"".join(map(text, v))
+    open(path, "wb").write(out)
+tok = (9, ["<s>", "hello", "world"])
+dense, moe, junk = (os.path.join(tmp, n) for n in ("dense.gguf", "moe.gguf", "junk.gguf"))
+gguf(dense, [("general.architecture", 8, "qwen3"), ("tokenizer.ggml.tokens",) + tok, ("qwen3.block_count", 4, 64)])
+gguf(moe, [("tokenizer.ggml.tokens",) + tok, ("general.architecture", 8, "qwen4moe"),
+           ("qwen4moe.expert_used_count", 4, 8), ("qwen4moe.expert_count", 4, 256)])
+open(junk, "wb").write(b"not a model")
+check(ls.gguf_expert_count(dense) == 0, "dense model: 0 experts")
+check(ls.gguf_expert_count(moe) == 256, "MoE model: expert count, not the used count")
+check(ls.gguf_expert_count(junk) is None and ls.gguf_expert_count(os.path.join(tmp, "missing.gguf")) is None, "unreadable -> None")
+ls.find_server = lambda: "llama-server"
+check("--moe-cache-mib" in ls.Server(moe, 16384, 2048).cmd, "MoE model gets the MoE cache")
+check("--moe-cache-mib" not in ls.Server(dense, 16384, 2048).cmd, "dense model: MoE cache left out")
+check("--moe-cache-mib" in ls.Server(junk, 16384, 2048).cmd, "unreadable header: flag passed as set")
+check("--moe-cache-mib" not in ls.Server(moe, 16384, 0).cmd, "0 = off")
 
 print("\n%d failed" % fails)
 sys.exit(1 if fails else 0)

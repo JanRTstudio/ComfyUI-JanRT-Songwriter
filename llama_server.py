@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -22,6 +23,51 @@ NAMES = ("llama-server.exe", "llama-server") if os.name == "nt" else ("llama-ser
 SETUP_HINT = ("Install llama.cpp (https://github.com/ggml-org/llama.cpp/releases) and tell this pack where llama-server is: "
               "copy config.example.json to config.json in custom_nodes/ComfyUI-JanRT-Songwriter and put the full path in it, "
               "or set the JANRT_LLAMA_SERVER environment variable, or put llama-server on your PATH. Then restart ComfyUI.")
+
+
+# GGUF value types with a fixed size (struct formats); 8 = string, 9 = array.
+GGUF_FIXED = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d"}
+
+
+def gguf_expert_count(path):
+    """Experts per layer from the model's GGUF header (<arch>.expert_count): 0 for a dense model, None if the header
+    can't be read. Reads only the metadata at the start of the file; part 1 of a split model holds it."""
+    try:
+        with open(path, "rb") as f:
+            def num(fmt):
+                return struct.unpack(fmt, f.read(struct.calcsize(fmt)))[0]
+
+            def skip(t):
+                if t in GGUF_FIXED:
+                    f.seek(struct.calcsize(GGUF_FIXED[t]), 1)
+                elif t == 8:
+                    f.seek(num("<Q"), 1)
+                elif t == 9:
+                    item, n = num("<I"), num("<Q")
+                    if item in GGUF_FIXED:
+                        f.seek(struct.calcsize(GGUF_FIXED[item]) * n, 1)
+                    else:
+                        for _ in range(n):
+                            skip(item)
+                else:
+                    raise ValueError("unknown GGUF value type %d" % t)
+
+            if f.read(4) != b"GGUF" or num("<I") < 2:
+                return None
+            num("<Q")  # tensor count
+            arch, counts = None, {}
+            for _ in range(num("<Q")):
+                key = f.read(num("<Q")).decode("utf-8", "replace")
+                t = num("<I")
+                if key == "general.architecture" and t == 8:
+                    arch = f.read(num("<Q")).decode("utf-8", "replace")
+                elif key.endswith(".expert_count") and t in GGUF_FIXED:
+                    counts[key] = num(GGUF_FIXED[t])
+                else:
+                    skip(t)
+            return int(counts.get(arch + ".expert_count", 0)) if arch else None
+    except (OSError, ValueError, struct.error):
+        return None
 
 
 def find_server():
@@ -66,8 +112,13 @@ class Server:
                     "-c", str(int(context)), "-np", "1", "--jinja", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]
         # No -ngl: llama.cpp then fits the model to free VRAM itself and keeps MoE experts in system RAM.
         # Setting -ngl turns that off; on Windows the overflow spills into shared memory (6 vs 65 tok/s, Qwen4 on 16 GB).
+        # The MoE cache is for mixture-of-experts models only: llama.cpp stops on a dense model ("MoE cache requires a
+        # MoE model"), e.g. the example workflow's 2048 with Qwen3.8-27B picked. Left out when the header shows no experts.
         if moe_cache_mib > 0:
-            self.cmd += ["--moe-cache-mib", str(int(moe_cache_mib))]
+            if gguf_expert_count(model_path) == 0:
+                print("[JanRT Songwriter] %s is not a MoE model: moe_cache_mib ignored." % os.path.basename(model_path))
+            else:
+                self.cmd += ["--moe-cache-mib", str(int(moe_cache_mib))]
         self.proc = None
         self.log = collections.deque(maxlen=40)
 
